@@ -1,5 +1,5 @@
 // whatsapp-claude links your WhatsApp to Claude: scan a QR code in a window, then let Claude read your chats over MCP.
-// Everything stays on this computer. The program cannot send messages.
+// Messages are stored only on this computer. The program cannot send any.
 package main
 
 import (
