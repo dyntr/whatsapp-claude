@@ -1,0 +1,6 @@
+/whatsapp-claude
+/whatsapp-claude.exe
+/dist/
+*.db
+*.db-*
+.DS_Store

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WhatsApp → Claude</title>
+<style>
+:root{--bg:#0a4a3c;--card:#f5f3ea;--ink:#08281f;--green:#25d366;--text:#f5f3ea;--muted:#a9cbbd}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+ font-family:"Zalando Sans",-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;cursor:default;user-select:none}
+main{height:100%;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6vw;padding:7vh 6vw}
+.logo{width:clamp(60px,7.4vw,130px);fill:var(--green);display:block;margin-bottom:4.5vh}
+h1{font-size:clamp(38px,5vw,92px);line-height:1.02;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+ol{list-style:none;padding:0;margin-top:5vh;font-size:clamp(17px,1.75vw,32px);line-height:1.35;color:var(--muted)}
+li{display:grid;grid-template-columns:1.7em 1fr;padding:.42em 0}
+li b{color:var(--text);font-weight:600}
+li i{font-style:normal;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+.card{--s:min(76vh,44vw);width:var(--s);height:var(--s);background:var(--card);border-radius:calc(var(--s)*.055);
+ position:relative;display:grid;place-items:center}
+canvas{width:87%;height:87%;transition:opacity .35s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.hidden{opacity:0;transform:scale(.94)}
+.center{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.wait{width:13%;aspect-ratio:1;border-radius:50%;border:calc(var(--s)*.012) solid #08281f22;border-top-color:var(--ink);
+ animation:spin 1s linear infinite;opacity:0;transition:opacity .3s}
+.wait.on{opacity:1}
+@keyframes spin{to{transform:rotate(1turn)}}
+.check{position:absolute;width:56%;fill:none;stroke:var(--bg);stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
+.check path{stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
+body.ok .check path{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .55s .35s cubic-bezier(.6,0,.2,1)}
+.card{transition:background .6s}
+body.ok .card{background:var(--green)}
+body.ok ol{display:none}
+p{display:none;margin-top:3.5vh;font-size:clamp(19px,2vw,36px);line-height:1.35;color:var(--muted);text-wrap:balance}
+body.ok p,body.error p{display:block} body.error ol{display:none}
+@media (max-aspect-ratio:1/1){main{grid-template-columns:1fr;gap:4vh;align-content:center}.card{--s:min(84vw,52vh);order:-1}.logo{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main>
+ <div>
+  <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+  <h1 id="title" aria-live="polite"></h1>
+  <ol id="steps"></ol>
+  <p id="note"></p>
+ </div>
+ <div class="card">
+  <canvas id="code" class="hidden" role="img"></canvas>
+  <div class="center"><div id="wait" class="wait on"></div>
+   <svg class="check" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="100" d="M18 53 L41 75 L83 28"/></svg></div>
+ </div>
+</main>
+<script>
+const cs = /^(cs|sk)/.test(location.hash.slice(1) || navigator.language);
+const T = cs ? {
+  title: 'Připoj WhatsApp ke Claudovi', linking: 'Připojuji…', ok: 'WhatsApp je připojený', error: 'Nepovedlo se to', gone: 'Okno můžeš zavřít',
+  steps: [['Otevři ', 'WhatsApp', ' v telefonu'], ['Nastavení → ', 'Propojená zařízení', ''], ['', 'Propojit zařízení', ' a namiř na kód']],
+  done: n => n ? `Stahuji zprávy: ${n.toLocaleString('cs')}` : 'Stahuji zprávy z telefonu…',
+  ready: n => `Hotovo. Uložených zpráv: ${n.toLocaleString('cs')}`,
+  later: n => `Zatím uložených zpráv: ${n.toLocaleString('cs')}. Zbytek se stáhne, až spustíš Clauda.`, code: 'QR kód pro propojení zařízení',
+} : {
+  title: 'Connect WhatsApp to Claude', linking: 'Connecting…', ok: 'WhatsApp is connected', error: 'That did not work', gone: 'You can close this window',
+  steps: [['Open ', 'WhatsApp', ' on your phone'], ['Settings → ', 'Linked devices', ''], ['', 'Link a device', ' and scan the code']],
+  done: n => n ? `Downloading messages: ${n.toLocaleString('en')}` : 'Downloading messages from your phone…',
+  ready: n => `Done. Messages saved: ${n.toLocaleString('en')}`,
+  later: n => `Messages saved so far: ${n.toLocaleString('en')}. The rest arrives when you start Claude.`, code: 'QR code for linking a device',
+};
+const $ = id => document.getElementById(id), canvas = $('code');
+document.documentElement.lang = cs ? 'cs' : 'en';
+canvas.setAttribute('aria-label', T.code);
+T.steps.forEach(([a, b, c], i) => {
+  const li = document.createElement('li'), n = document.createElement('i'), t = document.createElement('span'), s = document.createElement('b');
+  n.textContent = i + 1; s.textContent = b; t.append(a, s, c); li.append(n, t); $('steps').append(li);
+});
+
+let version = -1, rows = null, misses = 0, finished = false;
+function draw() {
+  if (!rows) return;
+  const n = rows.length, on = (y, x) => rows[y]?.[x] === '1';
+  const k = Math.max(8, Math.round(canvas.clientWidth * devicePixelRatio / n)), R = k * .42;
+  canvas.width = canvas.height = n * k;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#08281f';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (on(y, x)) {
+    const u = on(y - 1, x), d = on(y + 1, x), l = on(y, x - 1), r = on(y, x + 1);
+    g.beginPath();
+    g.roundRect(x * k, y * k, k + (r ? 1 : 0), k + (d ? 1 : 0), [u || l ? 0 : R, u || r ? 0 : R, d || r ? 0 : R, d || l ? 0 : R]);
+    g.fill();
+  }
+}
+addEventListener('resize', draw);
+
+async function tick() {
+  let s;
+  try { s = await (await fetch('state', { cache: 'no-store' })).json(); misses = 0; }
+  catch { if (++misses < 4) return; if (!finished) { $('wait').classList.remove('on'); canvas.classList.add('hidden'); $('title').textContent = T.gone; } return; }
+  if (s.state === 'code' && s.version !== version) { rows = s.code; version = s.version; draw(); }
+  const ok = ['done', 'ready', 'later'].includes(s.state);
+  finished = ok || s.state === 'error';
+  document.body.className = ok ? 'ok' : s.state === 'error' ? 'error' : '';
+  canvas.classList.toggle('hidden', s.state !== 'code');
+  $('wait').classList.toggle('on', s.state === 'waiting' || s.state === 'linking');
+  $('title').textContent = ok ? T.ok : T[s.state] && s.state !== 'code' ? T[s.state] : T.title;
+  $('note').textContent = ok ? T[s.state](s.count) : s.error || '';
+}
+(async () => { for (;;) { await tick(); await new Promise(r => setTimeout(r, 600)); } })();
+</script></body></html>
